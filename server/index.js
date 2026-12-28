@@ -4,7 +4,7 @@ import mongoose from 'mongoose';
 
 const collation = { locale: 'en', strength: 2 }; // case ignore
 const schema = new mongoose.Schema({
-  type: { type: String, enum: ['word', 'idiom', 'sentence'], required: true },
+  type: { type: String, enum: ['word', 'idiom', 'phrasal', 'sentence', 'proverb', 'collocation', 'slang', 'grammar'], required: true },
   text: { type: String, required: true, trim: true },
   meaning: { type: String, required: true, trim: true },
 }, { timestamps: true });

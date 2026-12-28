@@ -1,9 +1,21 @@
 import { useEffect, useState } from 'react';
+import Book from './Book.jsx';
+import Icon from './Icon.jsx';
 
-const TABS = { word: 'Word', idiom: 'Idiom', sentence: 'Sentence' };
+// key = server type, value = [singular, plural]
+const TABS = {
+  word: ['Word', 'Words'],
+  idiom: ['Idiom', 'Idioms'],
+  phrasal: ['Phrasal Verb', 'Phrasal Verbs'],
+  sentence: ['Sentence', 'Sentences'],
+  proverb: ['Proverb', 'Proverbs'],
+  collocation: ['Collocation', 'Collocations'],
+  slang: ['Slang', 'Slang'],
+  grammar: ['Grammar Note', 'Grammar Notes'],
+};
 const empty = { text: '', meaning: '' };
-const input = 'w-full rounded border border-slate-300 bg-white px-3 py-2 dark:border-slate-600 dark:bg-slate-800 focus:outline-2 focus:outline-teal-700';
-const btn = 'rounded border border-slate-300 px-3 py-1.5 disabled:opacity-40 dark:border-slate-600 dark:bg-slate-800';
+const input = 'w-full min-w-0 text-base rounded-xl border border-indigo-200 bg-white px-4 py-2.5 shadow-sm dark:border-indigo-800 dark:bg-[#1d1c40] focus:outline-2 focus:outline-amber-500';
+const btn = 'inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl border border-indigo-200 bg-white px-3 py-1.5 transition hover:-translate-y-0.5 disabled:opacity-40 dark:border-indigo-800 dark:bg-[#1d1c40]';
 
 async function api(url, method = 'GET', body) {
   const res = await fetch('/api/entries' + url, {
@@ -14,21 +26,18 @@ async function api(url, method = 'GET', body) {
   return data;
 }
 
-const Icon = ({ d }) => (
-  <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-    <path d={d} />
-  </svg>
-);
-const PENCIL = 'M4 20h4L19 9l-4-4L4 16v4zM13.5 6.5l4 4';
-const TRASH = 'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5';
+const blank = { items: [], total: 0, pages: 1, page: 1, q: '' };
+const WIDE = '(min-width: 768px)';
 
 export default function App() {
   const [type, setType] = useState('word');
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
-  const [limit, setLimit] = useState(10);
+  const [per, setPer] = useState(4); // entries on one book page
+  const [wide, setWide] = useState(() => matchMedia(WIDE).matches);
+  const limit = wide ? per * 2 : per; // two pages open on wide screens
   const [order, setOrder] = useState('asc');
-  const [data, setData] = useState({ items: [], total: 0, pages: 1 });
+  const [data, setData] = useState(blank);
   const [form, setForm] = useState(empty);
   const [editId, setEditId] = useState(null);
   const [error, setError] = useState('');
@@ -43,15 +52,22 @@ export default function App() {
   }
 
   useEffect(() => {
+    const mq = matchMedia(WIDE);
+    const onChange = () => { setWide(mq.matches); setPage(1); };
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
+  }, []);
+
+  useEffect(() => {
     let stale = false;
     const t = setTimeout(async () => {
       try {
         const d = await api('?' + new URLSearchParams({ type, search, page, limit, order }));
         if (stale) return;
         if (page > d.pages) setPage(d.pages);
-        else setData(d);
+        else setData({ ...d, page, q: JSON.stringify([type, search, limit, order]) });
       } catch (e) { if (!stale) setError(e.message); }
-    }, 300);
+    }, search ? 300 : 0);
     return () => { stale = true; clearTimeout(t); };
   }, [type, search, page, limit, order, version]);
 
@@ -73,79 +89,62 @@ export default function App() {
     catch (err) { setError(err.message); }
   }
 
+  function edit(item) {
+    setEditId(item._id);
+    setForm({ text: item.text, meaning: item.meaning });
+    window.scrollTo(0, 0);
+  }
+
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900 dark:bg-slate-900 dark:text-slate-100">
-      <main className="mx-auto max-w-4xl space-y-4 p-3 sm:p-6">
-        <header className="flex items-center justify-between">
-          <h1 className="font-serif text-2xl sm:text-3xl">My Word Book</h1>
-          <button onClick={toggleTheme} className={btn}>{dark ? 'Light theme' : 'Dark theme'}</button>
+    <div className="min-h-screen desk text-slate-900 dark:text-slate-100">
+      <main className="mx-auto max-w-4xl xl:max-w-6xl space-y-4 p-3 sm:p-6 lg:py-8">
+        <header className="flex flex-wrap items-center justify-between gap-2">
+          <h1 className="flex items-center gap-2 font-serif text-2xl font-bold text-[#7a2246] sm:text-4xl dark:text-amber-300"><Icon name="book" className="h-8 w-8 sm:h-10 sm:w-10" />My Word Book</h1>
+          <button onClick={toggleTheme} className={btn}><Icon name={dark ? 'sun' : 'moon'} />{dark ? 'Light' : 'Dark'}</button>
         </header>
 
-        <nav className="flex gap-4 overflow-x-auto border-b border-slate-300 dark:border-slate-700">
-          {Object.entries(TABS).map(([key, label]) => (
+        <nav className="grid grid-cols-4 gap-1.5 sm:flex sm:flex-wrap sm:gap-2">
+          {Object.entries(TABS).map(([key, [, plural]]) => (
             <button key={key}
-              onClick={() => { setType(key); setPage(1); setSearch(''); setData({ items: [], total: 0, pages: 1 }); reset(); }}
-              className={`border-b-4 pb-2 ${type === key ? 'border-teal-700 font-semibold dark:border-teal-400' : 'border-transparent'}`}>
-              {label}s
+              onClick={() => { setType(key); setPage(1); setSearch(''); setData(blank); reset(); }}
+              className={`inline-flex min-h-14 min-w-0 flex-col items-center justify-center gap-1 rounded-2xl px-0.5 py-1.5 text-center text-[11px] leading-tight font-medium sm:min-h-11 sm:flex-row sm:gap-1.5 sm:rounded-full sm:px-4 sm:py-0 sm:text-sm transition hover:-translate-y-0.5 ${type === key ? 'bg-[#7a2246] text-amber-100 shadow-lg' : 'bg-white text-indigo-900 shadow-sm dark:bg-[#1d1c40] dark:text-indigo-100'}`}>
+              <Icon name={key} className="h-4 w-4" />{plural}
             </button>
           ))}
         </nav>
 
         <form onSubmit={save} className="space-y-2">
-          <input className={input} required placeholder={TABS[type]} value={form.text}
+          <input className={input} required placeholder={TABS[type][0]} value={form.text}
             onChange={(e) => setForm({ ...form, text: e.target.value })} />
           <textarea className={input} required rows="2" placeholder="Meaning" value={form.meaning}
             onChange={(e) => setForm({ ...form, meaning: e.target.value })} />
-          <button className="w-full rounded bg-teal-700 px-4 py-2 text-white sm:w-auto">{editId ? 'Update' : 'Add'} {TABS[type]}</button>
-          {editId && <button type="button" onClick={reset} className={`${btn} mt-2 w-full sm:ml-2 sm:mt-0 sm:w-auto`}>Cancel</button>}
+          <button className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#7a2246] to-[#4c2a85] px-5 py-2 font-medium text-white shadow-lg transition hover:-translate-y-0.5 sm:w-auto"><Icon name={editId ? 'check' : 'plus'} />{editId ? 'Update' : 'Add'} {TABS[type][0]}</button>
+          {editId && <button type="button" onClick={reset} className={`${btn} mt-2 w-full sm:ml-2 sm:mt-0 sm:w-auto`}><Icon name="close" />Cancel</button>}
         </form>
         {error && <p role="alert" className="text-red-700 dark:text-red-400">{error}</p>}
 
-        <input className={input} type="search" placeholder="Search..." value={search}
+        <div className="relative">
+        <span className="pointer-events-none absolute left-3 top-3 text-indigo-400"><Icon name="search" /></span>
+        <input className={`${input} !pl-11`} type="search" placeholder="Search..." value={search}
           onChange={(e) => { setSearch(e.target.value); setPage(1); }} />
-
-        <div className="overflow-x-auto rounded border border-slate-300 bg-white dark:border-slate-700 dark:bg-slate-800">
-          <table className="block w-full text-left sm:table">
-            <thead className="block bg-slate-100 sm:table-header-group dark:bg-slate-700">
-              <tr>
-                <th className="block p-3 sm:table-cell">
-                  <button onClick={() => { setOrder(order === 'asc' ? 'desc' : 'asc'); setPage(1); }}>
-                    {TABS[type]} {order === 'asc' ? '(A–Z)' : '(Z–A)'}
-                  </button>
-                </th>
-                <th className="hidden p-3 sm:table-cell">Meaning</th>
-                <th className="hidden p-3 sm:table-cell">Actions</th>
-              </tr>
-            </thead>
-            <tbody className="block sm:table-row-group">
-              {data.items.map((item) => (
-                <tr key={item._id} className="grid grid-cols-[1fr_auto] border-t border-slate-200 align-top sm:table-row dark:border-slate-700">
-                  <td className="min-w-0 break-words p-3 font-serif text-lg">{item.text}</td>
-                  <td className="order-3 col-span-2 whitespace-pre-wrap break-words px-3 pb-3 sm:p-3">{item.meaning}</td>
-                  <td className="whitespace-nowrap p-1 sm:p-2">
-                    <button title="Edit" aria-label={`Edit ${item.text}`} className="rounded p-2 text-teal-700 hover:bg-teal-50 dark:text-teal-300 dark:hover:bg-slate-700"
-                      onClick={() => { setEditId(item._id); setForm({ text: item.text, meaning: item.meaning }); window.scrollTo(0, 0); }}><Icon d={PENCIL} /></button>
-                    <button title="Delete" aria-label={`Delete ${item.text}`} className="rounded p-2 text-red-700 hover:bg-red-50 dark:text-red-400 dark:hover:bg-slate-700"
-                      onClick={() => remove(item)}><Icon d={TRASH} /></button>
-                  </td>
-                </tr>
-              ))}
-              {!data.items.length && (
-                <tr className="block sm:table-row"><td colSpan="3" className="block sm:table-cell p-6 text-center text-slate-500 dark:text-slate-400">Onnum illa. Mela add pannunga.</td></tr>
-              )}
-            </tbody>
-          </table>
         </div>
 
+        <Book key={type} data={data} wide={wide} per={per} title={TABS[type][1]} icon={type} onTurn={setPage} onEdit={edit} onDelete={remove} />
+
         <div className="flex flex-col items-center gap-3 sm:flex-row sm:justify-between">
-          <span>Total: {data.total}</span>
           <div className="flex items-center gap-2">
-            <button className={btn} disabled={page <= 1} onClick={() => setPage(page - 1)}>Prev</button>
-            <span>Page {page} / {data.pages}</span>
-            <button className={btn} disabled={page >= data.pages} onClick={() => setPage(page + 1)}>Next</button>
+            <span>Total: {data.total}</span>
+            <button className={btn} onClick={() => { setOrder(order === 'asc' ? 'desc' : 'asc'); setPage(1); }}>
+              <Icon name="sort" />{order === 'asc' ? 'A–Z' : 'Z–A'}
+            </button>
           </div>
-          <select className={btn} value={limit} onChange={(e) => { setLimit(Number(e.target.value)); setPage(1); }}>
-            {[5, 10, 25, 50].map((n) => <option key={n} value={n}>{n} per page</option>)}
+          <div className="flex items-center gap-2">
+            <button className={btn} disabled={page <= 1} onClick={() => setPage(page - 1)}><Icon name="left" />Prev</button>
+            <span>Page {page} / {data.pages}</span>
+            <button className={btn} disabled={page >= data.pages} onClick={() => setPage(page + 1)}>Next<Icon name="right" /></button>
+          </div>
+          <select className={btn} value={per} onChange={(e) => { setPer(Number(e.target.value)); setPage(1); }}>
+            {[3, 4, 6, 10].map((n) => <option key={n} value={n}>{n} per book page</option>)}
           </select>
         </div>
       </main>
