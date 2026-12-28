@@ -1,24 +1,37 @@
 import { useRef, useState } from 'react';
 import Icon from './Icon.jsx';
 
-const act = 'grid h-11 w-11 place-items-center rounded-full transition hover:scale-110 hover:bg-black/5 dark:hover:bg-white/10';
+const STRIPS = 8; // more strips = smoother page bend
 
 function Sheet({ items, no, side, onEdit, onDelete }) {
   return (
     <div className={`sheet ${side}`}>
-      <ul className="min-h-0 flex-1 overflow-y-auto">
-        {items.map((item) => (
-          <li key={item._id} className="rule py-2">
+      <ul>
+        {items.map((item, i) => (
+          <li key={item._id} style={{ '--i': i }}>
             <div className="flex items-start gap-1">
-              <h2 className="min-w-0 flex-1 break-words pt-2 font-serif text-xl font-semibold text-[#7a2246] dark:text-amber-300">{item.text}</h2>
-              <button className={`${act} text-indigo-700 dark:text-indigo-300`} aria-label={`Edit ${item.text}`} onClick={() => onEdit(item)}><Icon name="edit" /></button>
-              <button className={`${act} text-rose-700 dark:text-rose-400`} aria-label={`Delete ${item.text}`} onClick={() => onDelete(item)}><Icon name="trash" /></button>
+              <h2>{item.text}</h2>
+              <button className="act" aria-label={`Edit ${item.text}`} onClick={() => onEdit(item)}><Icon name="edit" /></button>
+              <button className="act danger" aria-label={`Delete ${item.text}`} onClick={() => onDelete(item)}><Icon name="trash" /></button>
             </div>
-            <p className="whitespace-pre-wrap break-words">{item.meaning}</p>
+            <p>{item.meaning}</p>
           </li>
         ))}
       </ul>
-      <span className="pt-2 text-center font-serif text-sm opacity-60">{no}</span>
+      <span className="folio">{no}</span>
+    </div>
+  );
+}
+
+// A turning page: strips are nested, so each one bends a little more than the last.
+function Strip({ i, front, back, mirror }) {
+  const a = mirror ? STRIPS - 1 - i : i; // which slice of the front page
+  const b = STRIPS - 1 - a; // the back side is flipped
+  return (
+    <div className={`strip ${i ? 'bend' : 'root'}`}>
+      <div className="face"><div className="slice" style={{ left: `${-a * 100}%` }}>{front}</div></div>
+      <div className="face back"><div className="slice" style={{ left: `${-b * 100}%` }}>{back}</div></div>
+      {i < STRIPS - 1 && <Strip i={i + 1} front={front} back={back} mirror={mirror} />}
     </div>
   );
 }
@@ -26,8 +39,8 @@ function Sheet({ items, no, side, onEdit, onDelete }) {
 export default function Book({ data, wide, per, title, icon, onTurn, onEdit, onDelete }) {
   const [shown, setShown] = useState(data);
   const [old, setOld] = useState(null); // page being turned away
-  const startX = useRef(null);
   const [closed, setClosed] = useState(true); // cover swings open on mount
+  const startX = useRef(null);
 
   if (data !== shown) {
     setOld(data.q === shown.q && data.page !== shown.page ? shown : null);
@@ -46,20 +59,24 @@ export default function Book({ data, wide, per, title, icon, onTurn, onEdit, onD
     if (!old && p >= 1 && p <= data.pages) onTurn(p);
   };
 
-  let pages, leaf;
+  let pages, front, back;
   if (wide) {
     pages = <>
       {sheet(old && next ? old : shown, 0, 'left')}
       {sheet(old && !next ? old : shown, 1, 'right')}
     </>;
-    if (old) leaf = [
-      next ? sheet(old, 1, 'right') : sheet(old, 0, 'left'),
-      next ? sheet(shown, 0, 'left') : sheet(shown, 1, 'right'),
-    ];
+    if (old) {
+      front = next ? sheet(old, 1, 'right') : sheet(old, 0, 'left');
+      back = next ? sheet(shown, 0, 'left') : sheet(shown, 1, 'right');
+    }
   } else {
     pages = sheet(old && !next ? old : shown, 0, 'right');
-    if (old) leaf = [sheet(next ? old : shown, 0, 'right'), <div className="sheet left" />];
+    if (old) {
+      front = sheet(next ? old : shown, 0, 'right');
+      back = <div className="sheet left" />;
+    }
   }
+  const mirror = wide && old && !next;
 
   return (
     <div className="book" tabIndex={0} aria-label="Word book. Use arrow keys or swipe to turn pages"
@@ -73,19 +90,23 @@ export default function Book({ data, wide, per, title, icon, onTurn, onEdit, onD
       <div className="spread">
         {pages}
         <span className="ribbon" />
-        {data.page > 1 && <button className="corner left-0" aria-label="Previous page" onClick={() => turn(-1)} />}
-        {data.page < data.pages && <button className="corner right-0 -scale-x-100" aria-label="Next page" onClick={() => turn(1)} />}
-        {closed && (
-          <div className="cover" onAnimationEnd={() => setClosed(false)}>
-            <Icon name={icon} className="h-14 w-14" />
-            <span className="font-serif text-3xl">{title}</span>
+        {data.page > 1 && <button className="corner prevc" aria-label="Previous page" onClick={() => turn(-1)} />}
+        {data.page < data.pages && <button className="corner nextc" aria-label="Next page" onClick={() => turn(1)} />}
+        {!closed && !data.items.length && <p className="empty">The Section Is Empty. Just Add It From The Menu.</p>}
+        {old && (
+          <div key={`${old.page}-${shown.page}`}
+            className={`leaf ${mirror ? 'mirror' : next ? 'next' : 'back-in'}`}
+            onAnimationEnd={(e) => { if (e.target.classList.contains('root')) setOld(null); }}>
+            <Strip i={0} front={front} back={back} mirror={mirror} />
           </div>
         )}
-        {!data.items.length && <p className="absolute inset-x-0 top-1/3 text-center opacity-60">Onnum illa. Mela add pannunga.</p>}
-        {leaf && (
-          <div key={`${old.page}-${shown.page}`} className={`leaf ${next ? 'next' : 'prev'}`} onAnimationEnd={() => setOld(null)}>
-            <div className="face">{leaf[0]}</div>
-            <div className="face back">{leaf[1]}</div>
+        {closed && (
+          <div className="cover" onAnimationEnd={(e) => { if (e.target === e.currentTarget) setClosed(false); }}>
+            <div className="lid">
+              <Icon name={icon} className="h-16 w-16" />
+              <span>{title}</span>
+            </div>
+            <div className="lining" />
           </div>
         )}
       </div>
