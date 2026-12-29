@@ -5,7 +5,7 @@ import Icon from './Icon.jsx';
 import { Toast, Confirm } from './Feedback.jsx';
 
 const BUILTIN = [
-  { key: 'word', one: 'Word', many: 'Words', color: '#0f8f83' },
+  { key: 'word', one: 'vocabulary', many: 'vocabulary', color: '#0f8f83' },
   { key: 'idiom', one: 'Idiom', many: 'Idioms', color: '#d6336c' },
   { key: 'phrasal', one: 'Phrasal Verb', many: 'Phrasal Verbs', color: '#6741d9' },
   { key: 'sentence', one: 'Sentence', many: 'Sentences', color: '#1971c2' },
