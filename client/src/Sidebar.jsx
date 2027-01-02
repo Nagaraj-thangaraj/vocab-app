@@ -12,12 +12,26 @@ export default function Sidebar(p) {
   const [making, setMaking] = useState(false);
   const [name, setName] = useState('');
   const [color, setColor] = useState(COLORS[0]);
+  const [renaming, setRenaming] = useState(null); // key of the section being renamed
+  const [newName, setNewName] = useState('');
   const index = p.sections.findIndex((s) => s.key === p.current.key);
 
   async function create(e) {
     e.preventDefault();
     if (!name.trim()) return;
     if (await p.onAddSection(name.trim(), color)) { setName(''); setMaking(false); }
+  }
+
+  function startRename(s) {
+    setRenaming(s.key);
+    setNewName(s.many);
+  }
+
+  async function rename(e, s) {
+    e.preventDefault();
+    const value = newName.trim();
+    if (!value) return;
+    if (value === s.many || await p.onRenameSection(s, value)) setRenaming(null);
   }
 
   return (
@@ -60,12 +74,25 @@ export default function Sidebar(p) {
           <span className="glider" style={{ transform: `translateY(${index * 52}px)` }} />
           {p.sections.map((s, i) => (
             <div key={s.key} className={`tab ${s.key === p.current.key ? 'on' : ''}`} style={{ '--i': i, '--t': s.color }}>
-              <button onClick={() => p.onSelect(s.key)} aria-current={s.key === p.current.key}>
-                <span className="dot"><Icon name={s.key} className="h-4 w-4" /></span>
-                <span className="truncate">{s.many}</span>
-              </button>
-              {s.mine && (
-                <button className="del" onClick={() => p.onRemoveSection(s)} aria-label={`Delete section ${s.many}`}><Icon name="trash" className="h-4 w-4" /></button>
+              {renaming === s.key ? (
+                <form className="rename" onSubmit={(e) => rename(e, s)}
+                  onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); setRenaming(null); } }}>
+                  <input className="field" autoFocus required maxLength="30" aria-label={`New name for ${s.many}`}
+                    value={newName} onChange={(e) => setNewName(e.target.value)} />
+                  <button className="del" aria-label="Save name"><Icon name="check" className="h-4 w-4" /></button>
+                  <button type="button" className="del" aria-label="Cancel rename" onClick={() => setRenaming(null)}><Icon name="close" className="h-4 w-4" /></button>
+                </form>
+              ) : (
+                <>
+                  <button onClick={() => p.onSelect(s.key)} aria-current={s.key === p.current.key}>
+                    <span className="dot"><Icon name={s.key} className="h-4 w-4" /></span>
+                    <span className="truncate">{s.many}</span>
+                  </button>
+                  <button className="del ren" onClick={() => startRename(s)} aria-label={`Rename section ${s.many}`}><Icon name="edit" className="h-4 w-4" /></button>
+                  {s.mine && (
+                    <button className="del" onClick={() => p.onRemoveSection(s)} aria-label={`Delete section ${s.many}`}><Icon name="trash" className="h-4 w-4" /></button>
+                  )}
+                </>
               )}
             </div>
           ))}
@@ -88,7 +115,11 @@ export default function Sidebar(p) {
         </Fold>
 
         <footer className="tools">
-          <button className="btn" onClick={p.onOrder}><Icon name="sort" />{p.order === 'asc' ? 'A–Z' : 'Z–A'}</button>
+          <select className="btn" value={p.order} aria-label="Sort entries" onChange={(e) => p.onOrder(e.target.value)}>
+            <option value="new">Latest first</option>
+            <option value="asc">A–Z</option>
+            <option value="desc">Z–A</option>
+          </select>
           <select className="btn" value={p.per} aria-label="Entries per book page" onChange={(e) => p.onPer(Number(e.target.value))}>
             {[3, 4, 6, 10].map((n) => <option key={n} value={n}>{n} per page</option>)}
           </select>

@@ -34,7 +34,10 @@ export default function App() {
   const [page, setPage] = useState(1);
   const [per, setPer] = useState(4); // entries on one book page
   const [wide, setWide] = useState(() => matchMedia(WIDE).matches);
-  const [order, setOrder] = useState('asc');
+  // 'new' = latest first, 'asc' = A–Z, 'desc' = Z–A
+  const [order, setOrder] = useState(() => {
+    try { return localStorage.getItem('order') || 'new'; } catch { return 'new'; }
+  });
   const [data, setData] = useState(blank);
   const [form, setForm] = useState(empty);
   const [editId, setEditId] = useState(null);
@@ -46,7 +49,15 @@ export default function App() {
   const [version, setVersion] = useState(0); // reload trigger
   const [dark, setDark] = useState(() => document.documentElement.classList.contains('dark'));
 
-  const sections = [...BUILTIN, ...custom.map((c) => ({ key: c.key, one: c.name, many: c.name, color: c.color, mine: true }))];
+  // custom-la new sections um irukkum, rename panna built-in sections oda name um irukkum
+  const sections = [
+    ...BUILTIN.map((s) => {
+      const renamed = custom.find((c) => c.key === s.key);
+      return renamed ? { ...s, one: renamed.name, many: renamed.name } : s;
+    }),
+    ...custom.filter((c) => !BUILTIN.some((s) => s.key === c.key))
+      .map((c) => ({ key: c.key, one: c.name, many: c.name, color: c.color, mine: true })),
+  ];
   const current = sections.find((s) => s.key === type) || BUILTIN[0];
   const limit = wide ? per * 2 : per;
 
@@ -100,6 +111,23 @@ export default function App() {
     setType(key); setPage(1); setSearch(''); setData(blank); reset();
   }
 
+  function changeOrder(next) {
+    setOrder(next); setPage(1);
+    try { localStorage.setItem('order', next); } catch {}
+  }
+
+  async function renameSection(sec, name) {
+    try {
+      const saved = await api('/categories/' + sec.key, 'PUT', { name });
+      setCustom((list) => list.some((c) => c.key === saved.key)
+        ? list.map((c) => (c.key === saved.key ? saved : c))
+        : [...list, saved]);
+      setError('');
+      notify('update', `Section renamed to ${saved.name}`);
+      return true;
+    } catch (err) { setError(err.message); notify('error', err.message); return false; }
+  }
+
   async function save(e) {
     e.preventDefault();
     try {
@@ -107,6 +135,7 @@ export default function App() {
       else await api('/entries', 'POST', { ...form, type });
       notify(editId ? 'update' : 'add', editId ? `${current.one} updated` : `${current.one} added`);
       if (editId) { setAdding(false); setMenu(false); }
+      if (!editId && order === 'new') setPage(1); // pudhu entry first page-la theriyum
       reset(); reload();
     } catch (err) { setError(err.message); notify('error', err.message); }
   }
@@ -164,12 +193,12 @@ export default function App() {
       <Sidebar
         open={menu} onClose={() => setMenu(false)}
         sections={sections} current={current} onSelect={open}
-        onAddSection={addSection} onRemoveSection={removeSection}
+        onAddSection={addSection} onRemoveSection={removeSection} onRenameSection={renameSection}
         adding={adding} setAdding={setAdding}
         form={form} setForm={setForm} editId={editId} onSave={save} onCancel={() => { reset(); setAdding(false); }}
         error={error} clearError={() => setError('')}
         search={search} onSearch={(v) => { setSearch(v); setPage(1); }}
-        order={order} onOrder={() => { setOrder(order === 'asc' ? 'desc' : 'asc'); setPage(1); }}
+        order={order} onOrder={changeOrder}
         per={per} onPer={(n) => { setPer(n); setPage(1); }}
         dark={dark} onTheme={toggleTheme} />
 

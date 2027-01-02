@@ -60,6 +60,10 @@ body { margin: 0; background: var(--bg); color: var(--ink); font-family: 'Bricol
 .tab:hover .dot, .tab.on .dot { transform: rotate(-10deg) scale(1.12); }
 .del { display: grid; place-items: center; width: 40px; height: 40px; opacity: .7; }
 .del:hover { opacity: 1; color: #ff8fa3; }
+.del.ren { width: 34px; }
+.del.ren:hover { color: #ffc23c; }
+.rename { position: relative; flex: 1; min-width: 0; display: flex; align-items: center; padding-left: .5rem; }
+.rename .field { flex: 1; min-width: 0; }
 .newsec { display: flex; align-items: center; justify-content: center; gap: .4rem; min-height: 46px; border: 2px dashed #ffffff55; border-radius: 14px; font-weight: 600; }
 .swatches { display: grid; grid-template-columns: repeat(8, 1fr); gap: 6px; }
 .swatches button { aspect-ratio: 1; border-radius: 50%; transition: transform .2s; }
